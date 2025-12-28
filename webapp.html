@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mood Tracker</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #000000;
+            --bg-secondary: #0a0a0a;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+            --accent: #3b82f6;
+            --border: #1a1a1a;
+            
+            --mood-1: #ef4444;
+            --mood-2: #f97316;
+            --mood-3: #eab308;
+            --mood-4: #84cc16;
+            --mood-5: #22c55e;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 40px 20px 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Today Section */
+        .today-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 32px;
+            text-align: center;
+        }
+
+        .today-emoji {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+
+        .today-label {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .today-value {
+            font-size: 48px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+
+        .today-subtitle {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 32px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0;
+        }
+
+        .tab {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            padding: 12px 20px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            color: var(--text-primary);
+            border-bottom-color: var(--accent);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Heatmap */
+        .heatmap {
+            margin-bottom: 40px;
+        }
+
+        .heatmap-grid {
+            display: grid;
+            grid-template-columns: repeat(53, 1fr);
+            gap: 3px;
+            margin-top: 16px;
+        }
+
+        .heatmap-cell {
+            aspect-ratio: 1;
+            border-radius: 2px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .heatmap-cell:hover {
+            transform: scale(1.1);
+            z-index: 10;
+        }
+
+        .heatmap-cell[data-mood="5"] { background: var(--mood-5); border-color: var(--mood-5); }
+        .heatmap-cell[data-mood="4"] { background: var(--mood-4); border-color: var(--mood-4); }
+        .heatmap-cell[data-mood="3"] { background: var(--mood-3); border-color: var(--mood-3); }
+        .heatmap-cell[data-mood="2"] { background: var(--mood-2); border-color: var(--mood-2); }
+        .heatmap-cell[data-mood="1"] { background: var(--mood-1); border-color: var(--mood-1); }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 13px;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .stat-emoji {
+            font-size: 24px;
+        }
+
+        /* Year Summary */
+        .year-summary {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 48px 32px;
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .year-summary h2 {
+            font-size: 24px;
+            margin-bottom: 24px;
+            font-weight: 600;
+        }
+
+        .year-emoji-big {
+            font-size: 96px;
+            margin: 24px 0;
+        }
+
+        .year-text {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+            line-height: 1.8;
+        }
+
+        /* Distribution Chart */
+        .distribution {
+            margin-top: 32px;
+        }
+
+        .distribution-bar {
+            display: flex;
+            height: 40px;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .distribution-segment {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: opacity 0.2s;
+        }
+
+        .distribution-segment:hover {
+            opacity: 0.8;
+        }
+
+        .distribution-legend {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        /* Loading */
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: fixed;
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            border: 1px solid var(--border);
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .container {
+                padding: 12px;
+            }
+
+            .header {
+                padding: 24px 12px 12px;
+            }
+
+            .today-card {
+                padding: 24px 16px;
+            }
+
+            .year-summary {
+                padding: 32px 20px;
+            }
+
+            .heatmap-grid {
+                gap: 2px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Mood Tracker</h1>
+            <p>Твой год в настроениях</p>
+        </div>
+
+        <!-- Today Card -->
+        <div class="today-card">
+            <div class="today-emoji" id="todayEmoji">😐</div>
+            <div class="today-label">Сегодня</div>
+            <div class="today-value" id="todayValue">3.0</div>
+            <div class="today-subtitle">среднее настроение</div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab active" data-tab="heatmap">Календарь</button>
+            <button class="tab" data-tab="stats">Статистика</button>
+            <button class="tab" data-tab="year">Итоги года</button>
+        </div>
+
+        <!-- Heatmap Tab -->
+        <div class="tab-content active" id="heatmap">
+            <div class="heatmap">
+                <div class="heatmap-grid" id="heatmapGrid"></div>
+            </div>
+        </div>
+
+        <!-- Stats Tab -->
+        <div class="tab-content" id="stats">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Среднее за год</div>
+                    <div class="stat-value" id="avgYear">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Всего записей</div>
+                    <div class="stat-value" id="totalEntries">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Лучший месяц</div>
+                    <div class="stat-value" id="bestMonth">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Худший месяц</div>
+                    <div class="stat-value" id="worstMonth">—</div>
+                </div>
+            </div>
+
+            <div class="distribution">
+                <div class="stat-label">Распределение настроений</div>
+                <div class="distribution-bar" id="distributionBar"></div>
+                <div class="distribution-legend" id="distributionLegend"></div>
+            </div>
+        </div>
+
+        <!-- Year Summary Tab -->
+        <div class="tab-content" id="year">
+            <div class="year-summary">
+                <h2>Твой 2025 в настроениях</h2>
+                <div class="year-emoji-big" id="yearEmoji">🙂</div>
+                <div class="year-text" id="yearText">
+                    Загрузка...
+                </div>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div>Загрузка данных...</div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        const MOOD_EMOJIS = {
+            1: '😞', 2: '😕', 3: '😐', 4: '🙂', 5: '😄'
+        };
+
+        const MOOD_LABELS = {
+            1: 'Очень плохо', 2: 'Плохо', 3: 'Норм', 4: 'Хорошо', 5: 'Отлично'
+        };
+
+        const MOOD_COLORS = {
+            1: '#ef4444', 2: '#f97316', 3: '#eab308', 4: '#84cc16', 5: '#22c55e'
+        };
+
+        // Initialize Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        // Mock data for demo (replace with real API calls)
+        function generateMockData() {
+            const data = [];
+            const startDate = new Date(2025, 0, 1);
+            const endDate = new Date();
+            
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                const mood = Math.floor(Math.random() * 5) + 1;
+                data.push({
+                    date: new Date(d).toISOString().split('T')[0],
+                    mood: mood,
+                    emoji: MOOD_EMOJIS[mood]
+                });
+            }
+            
+            return data;
+        }
+
+        const mockData = generateMockData();
+
+        // Render heatmap
+        function renderHeatmap(data) {
+            const grid = document.getElementById('heatmapGrid');
+            grid.innerHTML = '';
+            
+            const startDate = new Date(2025, 0, 1);
+            const today = new Date();
+            
+            for (let d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
+                const dateStr = d.toISOString().split('T')[0];
+                const entry = data.find(e => e.date === dateStr);
+                
+                const cell = document.createElement('div');
+                cell.className = 'heatmap-cell';
+                
+                if (entry) {
+                    cell.setAttribute('data-mood', entry.mood);
+                    cell.setAttribute('data-date', dateStr);
+                    cell.setAttribute('data-emoji', entry.emoji);
+                    
+                    cell.addEventListener('mouseenter', showTooltip);
+                    cell.addEventListener('mouseleave', hideTooltip);
+                }
+                
+                grid.appendChild(cell);
+            }
+        }
+
+        function showTooltip(e) {
+            const tooltip = document.getElementById('tooltip');
+            const date = e.target.getAttribute('data-date');
+            const emoji = e.target.getAttribute('data-emoji');
+            const mood = e.target.getAttribute('data-mood');
+            
+            tooltip.textContent = `${date} ${emoji} ${MOOD_LABELS[mood]}`;
+            tooltip.style.display = 'block';
+            
+            const rect = e.target.getBoundingClientRect();
+            tooltip.style.left = rect.left + rect.width / 2 - tooltip.offsetWidth / 2 + 'px';
+            tooltip.style.top = rect.top - tooltip.offsetHeight - 8 + 'px';
+        }
+
+        function hideTooltip() {
+            document.getElementById('tooltip').style.display = 'none';
+        }
+
+        // Calculate stats
+        function calculateStats(data) {
+            const moods = data.map(d => d.mood);
+            const avg = moods.reduce((a, b) => a + b, 0) / moods.length;
+            
+            const distribution = [1, 2, 3, 4, 5].map(m => ({
+                mood: m,
+                count: moods.filter(v => v === m).length,
+                percentage: (moods.filter(v => v === m).length / moods.length * 100).toFixed(1)
+            }));
+            
+            return {
+                average: avg.toFixed(1),
+                total: data.length,
+                distribution: distribution
+            };
+        }
+
+        function renderStats(stats) {
+            document.getElementById('avgYear').textContent = stats.average;
+            document.getElementById('totalEntries').textContent = stats.total;
+            
+            // Distribution bar
+            const bar = document.getElementById('distributionBar');
+            bar.innerHTML = stats.distribution.map(d => 
+                `<div class="distribution-segment" style="width: ${d.percentage}%; background: ${MOOD_COLORS[d.mood]}">${MOOD_EMOJIS[d.mood]}</div>`
+            ).join('');
+            
+            // Legend
+            const legend = document.getElementById('distributionLegend');
+            legend.innerHTML = stats.distribution.map(d => `
+                <div class="legend-item">
+                    <div class="legend-color" style="background: ${MOOD_COLORS[d.mood]}"></div>
+                    <span>${MOOD_LABELS[d.mood]}: ${d.percentage}%</span>
+                </div>
+            `).join('');
+        }
+
+        // Today's mood
+        function updateToday(data) {
+            const today = new Date().toISOString().split('T')[0];
+            const todayData = data.filter(d => d.date === today);
+            
+            if (todayData.length > 0) {
+                const avg = todayData.reduce((a, b) => a + b.mood, 0) / todayData.length;
+                const roundedAvg = Math.round(avg);
+                
+                document.getElementById('todayValue').textContent = avg.toFixed(1);
+                document.getElementById('todayEmoji').textContent = MOOD_EMOJIS[roundedAvg];
+            }
+        }
+
+        // Tabs
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        // Initialize
+        setTimeout(() => {
+            document.getElementById('loading').style.display = 'none';
+            
+            renderHeatmap(mockData);
+            updateToday(mockData);
+            
+            const stats = calculateStats(mockData);
+            renderStats(stats);
+            
+            document.getElementById('yearEmoji').textContent = MOOD_EMOJIS[Math.round(stats.average)];
+            document.getElementById('yearText').textContent = 
+                `В этом году ты чаще чувствовал себя ${MOOD_EMOJIS[Math.round(stats.average)]}, чем ${MOOD_EMOJIS[stats.average > 3 ? 1 : 5]}. Среднее настроение: ${stats.average}/5`;
+        }, 1000);
+    </script>
+</body>
+</html>
