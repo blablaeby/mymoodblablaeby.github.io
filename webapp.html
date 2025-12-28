@@ -95,6 +95,29 @@
             font-size: 14px;
         }
 
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-emoji {
+            font-size: 64px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+
+        .empty-text {
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        .empty-hint {
+            font-size: 13px;
+            opacity: 0.7;
+        }
+
         /* Tabs */
         .tabs {
             display: flex;
@@ -132,6 +155,16 @@
         /* Heatmap */
         .heatmap {
             margin-bottom: 40px;
+        }
+
+        .heatmap-months {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 4px;
+            margin-bottom: 8px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-align: center;
         }
 
         .heatmap-grid {
@@ -333,10 +366,10 @@
         </div>
 
         <!-- Today Card -->
-        <div class="today-card">
+        <div class="today-card" id="todayCard">
             <div class="today-emoji" id="todayEmoji">😐</div>
             <div class="today-label">Сегодня</div>
-            <div class="today-value" id="todayValue">3.0</div>
+            <div class="today-value" id="todayValue">—</div>
             <div class="today-subtitle">среднее настроение</div>
         </div>
 
@@ -350,47 +383,23 @@
         <!-- Heatmap Tab -->
         <div class="tab-content active" id="heatmap">
             <div class="heatmap">
+                <div class="heatmap-months">
+                    <div>Янв</div><div>Фев</div><div>Мар</div><div>Апр</div>
+                    <div>Май</div><div>Июн</div><div>Июл</div><div>Авг</div>
+                    <div>Сен</div><div>Окт</div><div>Ноя</div><div>Дек</div>
+                </div>
                 <div class="heatmap-grid" id="heatmapGrid"></div>
             </div>
         </div>
 
         <!-- Stats Tab -->
         <div class="tab-content" id="stats">
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-label">Среднее за год</div>
-                    <div class="stat-value" id="avgYear">—</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Всего записей</div>
-                    <div class="stat-value" id="totalEntries">—</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Лучший месяц</div>
-                    <div class="stat-value" id="bestMonth">—</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">Худший месяц</div>
-                    <div class="stat-value" id="worstMonth">—</div>
-                </div>
-            </div>
-
-            <div class="distribution">
-                <div class="stat-label">Распределение настроений</div>
-                <div class="distribution-bar" id="distributionBar"></div>
-                <div class="distribution-legend" id="distributionLegend"></div>
-            </div>
+            <div id="statsContent"></div>
         </div>
 
         <!-- Year Summary Tab -->
         <div class="tab-content" id="year">
-            <div class="year-summary">
-                <h2>Твой 2025 в настроениях</h2>
-                <div class="year-emoji-big" id="yearEmoji">🙂</div>
-                <div class="year-text" id="yearText">
-                    Загрузка...
-                </div>
-            </div>
+            <div id="yearContent"></div>
         </div>
 
         <div class="loading" id="loading">
@@ -418,25 +427,20 @@
         const tg = window.Telegram.WebApp;
         tg.expand();
 
-        // Mock data for demo (replace with real API calls)
-        function generateMockData() {
-            const data = [];
-            const startDate = new Date(2025, 0, 1);
-            const endDate = new Date();
+        // NOTE: Замени эту функцию на реальный API когда подключишь backend
+        async function loadUserData() {
+            // Пока возвращаем пустой массив - только реальные данные!
+            // Когда подключишь API, раскомментируй это:
+            /*
+            const userId = tg.initDataUnsafe?.user?.id || 'demo';
+            const response = await fetch(`https://your-api.com/moods?user_id=${userId}`);
+            const data = await response.json();
+            return data.moods;
+            */
             
-            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-                const mood = Math.floor(Math.random() * 5) + 1;
-                data.push({
-                    date: new Date(d).toISOString().split('T')[0],
-                    mood: mood,
-                    emoji: MOOD_EMOJIS[mood]
-                });
-            }
-            
-            return data;
+            // ВРЕМЕННО: Пустой массив для старта
+            return [];
         }
-
-        const mockData = generateMockData();
 
         // Render heatmap
         function renderHeatmap(data) {
@@ -446,9 +450,15 @@
             const startDate = new Date(2025, 0, 1);
             const today = new Date();
             
+            // Создаём Map для быстрого поиска
+            const moodMap = new Map();
+            data.forEach(d => {
+                moodMap.set(d.date, d);
+            });
+            
             for (let d = new Date(startDate); d <= today; d.setDate(d.getDate() + 1)) {
                 const dateStr = d.toISOString().split('T')[0];
-                const entry = data.find(e => e.date === dateStr);
+                const entry = moodMap.get(dateStr);
                 
                 const cell = document.createElement('div');
                 cell.className = 'heatmap-cell';
@@ -486,6 +496,8 @@
 
         // Calculate stats
         function calculateStats(data) {
+            if (data.length === 0) return null;
+            
             const moods = data.map(d => d.mood);
             const avg = moods.reduce((a, b) => a + b, 0) / moods.length;
             
@@ -495,31 +507,118 @@
                 percentage: (moods.filter(v => v === m).length / moods.length * 100).toFixed(1)
             }));
             
+            // Группировка по месяцам
+            const monthlyAvg = {};
+            data.forEach(d => {
+                const month = d.date.substring(0, 7);
+                if (!monthlyAvg[month]) monthlyAvg[month] = [];
+                monthlyAvg[month].push(d.mood);
+            });
+            
+            const months = Object.keys(monthlyAvg).map(m => ({
+                month: m,
+                avg: monthlyAvg[m].reduce((a,b) => a+b, 0) / monthlyAvg[m].length
+            }));
+            
+            const bestMonth = months.length > 0 ? months.reduce((a,b) => a.avg > b.avg ? a : b) : null;
+            const worstMonth = months.length > 0 ? months.reduce((a,b) => a.avg < b.avg ? a : b) : null;
+            
             return {
                 average: avg.toFixed(1),
                 total: data.length,
-                distribution: distribution
+                distribution: distribution,
+                bestMonth: bestMonth,
+                worstMonth: worstMonth
             };
         }
 
         function renderStats(stats) {
-            document.getElementById('avgYear').textContent = stats.average;
-            document.getElementById('totalEntries').textContent = stats.total;
+            const container = document.getElementById('statsContent');
             
-            // Distribution bar
-            const bar = document.getElementById('distributionBar');
-            bar.innerHTML = stats.distribution.map(d => 
-                `<div class="distribution-segment" style="width: ${d.percentage}%; background: ${MOOD_COLORS[d.mood]}">${MOOD_EMOJIS[d.mood]}</div>`
-            ).join('');
+            if (!stats) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-emoji">📊</div>
+                        <div class="empty-text">Пока недостаточно данных</div>
+                        <div class="empty-hint">Начни отмечать настроение — статистика появится здесь</div>
+                    </div>
+                `;
+                return;
+            }
             
-            // Legend
-            const legend = document.getElementById('distributionLegend');
-            legend.innerHTML = stats.distribution.map(d => `
-                <div class="legend-item">
-                    <div class="legend-color" style="background: ${MOOD_COLORS[d.mood]}"></div>
-                    <span>${MOOD_LABELS[d.mood]}: ${d.percentage}%</span>
+            const monthNames = {
+                '01': 'Январь', '02': 'Февраль', '03': 'Март', '04': 'Апрель',
+                '05': 'Май', '06': 'Июнь', '07': 'Июль', '08': 'Август',
+                '09': 'Сентябрь', '10': 'Октябрь', '11': 'Ноябрь', '12': 'Декабрь'
+            };
+            
+            container.innerHTML = `
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Среднее за год</div>
+                        <div class="stat-value">${stats.average}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Всего записей</div>
+                        <div class="stat-value">${stats.total}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Лучший месяц</div>
+                        <div class="stat-value">${stats.bestMonth ? monthNames[stats.bestMonth.month.split('-')[1]] : '—'}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Худший месяц</div>
+                        <div class="stat-value">${stats.worstMonth ? monthNames[stats.worstMonth.month.split('-')[1]] : '—'}</div>
+                    </div>
                 </div>
-            `).join('');
+
+                <div class="distribution">
+                    <div class="stat-label">Распределение настроений</div>
+                    <div class="distribution-bar">
+                        ${stats.distribution.map(d => 
+                            d.percentage > 0 ? `<div class="distribution-segment" style="width: ${d.percentage}%; background: ${MOOD_COLORS[d.mood]}">${MOOD_EMOJIS[d.mood]}</div>` : ''
+                        ).join('')}
+                    </div>
+                    <div class="distribution-legend">
+                        ${stats.distribution.filter(d => d.percentage > 0).map(d => `
+                            <div class="legend-item">
+                                <div class="legend-color" style="background: ${MOOD_COLORS[d.mood]}"></div>
+                                <span>${MOOD_LABELS[d.mood]}: ${d.percentage}%</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderYearSummary(stats) {
+            const container = document.getElementById('yearContent');
+            
+            if (!stats) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-emoji">🎭</div>
+                        <div class="empty-text">Итоги года будут доступны позже</div>
+                        <div class="empty-hint">Продолжай отмечать настроение каждый день</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            const avgMood = Math.round(parseFloat(stats.average));
+            const emoji = MOOD_EMOJIS[avgMood];
+            const oppositeEmoji = avgMood >= 3 ? MOOD_EMOJIS[1] : MOOD_EMOJIS[5];
+            
+            container.innerHTML = `
+                <div class="year-summary">
+                    <h2>Твой 2025 в настроениях</h2>
+                    <div class="year-emoji-big">${emoji}</div>
+                    <div class="year-text">
+                        В этом году ты чаще чувствовал себя ${emoji}, чем ${oppositeEmoji}.<br>
+                        Среднее настроение: ${stats.average}/5
+                    </div>
+                </div>
+            `;
         }
 
         // Today's mood
@@ -533,6 +632,9 @@
                 
                 document.getElementById('todayValue').textContent = avg.toFixed(1);
                 document.getElementById('todayEmoji').textContent = MOOD_EMOJIS[roundedAvg];
+            } else {
+                document.getElementById('todayValue').textContent = '—';
+                document.getElementById('todayEmoji').textContent = '🤷';
             }
         }
 
@@ -548,19 +650,39 @@
         });
 
         // Initialize
-        setTimeout(() => {
+        async function init() {
+            const data = await loadUserData();
+            
             document.getElementById('loading').style.display = 'none';
             
-            renderHeatmap(mockData);
-            updateToday(mockData);
-            
-            const stats = calculateStats(mockData);
-            renderStats(stats);
-            
-            document.getElementById('yearEmoji').textContent = MOOD_EMOJIS[Math.round(stats.average)];
-            document.getElementById('yearText').textContent = 
-                `В этом году ты чаще чувствовал себя ${MOOD_EMOJIS[Math.round(stats.average)]}, чем ${MOOD_EMOJIS[stats.average > 3 ? 1 : 5]}. Среднее настроение: ${stats.average}/5`;
-        }, 1000);
+            if (data.length === 0) {
+                // Пустое состояние
+                document.getElementById('todayCard').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-emoji">👋</div>
+                        <div class="empty-text">Начни отмечать настроение</div>
+                        <div class="empty-hint">Бот будет спрашивать тебя каждый час</div>
+                    </div>
+                `;
+                
+                document.getElementById('heatmapGrid').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-emoji">📅</div>
+                        <div class="empty-text">Календарь пока пуст</div>
+                        <div class="empty-hint">Твои настроения появятся здесь</div>
+                    </div>
+                `;
+            } else {
+                renderHeatmap(data);
+                updateToday(data);
+                
+                const stats = calculateStats(data);
+                renderStats(stats);
+                renderYearSummary(stats);
+            }
+        }
+
+        init();
     </script>
 </body>
 </html>
